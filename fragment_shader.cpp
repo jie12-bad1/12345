@@ -1,13 +1,20 @@
-#include "fragment_shader.h"
-#include "uniforms.h"
-#include "texture.h"
-#include "framebuffer.h"
-#include "debug.h"
+#include "sr/fragment_shader.h"
+#include "sr/uniforms.h"
+#include "sr/texture.h"
+#include "sr/framebuffer.h"
+#include "sr/debug.h"
 
 #include <cmath>
 #include <algorithm>
 
 namespace {
+
+	int clampi(int v, int lo, int hi)
+	{
+		if (v < lo) return lo;
+		if (v > hi) return hi;
+		return v;
+	}
 
 	Vec3 vadd(const Vec3& a, const Vec3& b)
 	{
@@ -52,7 +59,9 @@ namespace {
 
 	float clamp01(float v)
 	{
-		return std::clamp(v, 0.0f, 1.0f);
+		if (v < 0.0f) return 0.0f;
+		if (v > 1.0f) return 1.0f;
+		return v;
 	}
 
 	// 列主序 m[col][row]，按 M * v
@@ -120,8 +129,8 @@ namespace {
 		int sx = static_cast<int>(su * static_cast<float>(sm->width));
 		int sy = static_cast<int>(sv * static_cast<float>(sm->height));
 
-		sx = std::clamp(sx, 0, sm->width - 1);
-		sy = std::clamp(sy, 0, sm->height - 1);
+		sx = clampi(sx, 0, sm->width - 1);
+		sy = clampi(sy, 0, sm->height - 1);
 
 		size_t idx = static_cast<size_t>(sy) * static_cast<size_t>(sm->width) + static_cast<size_t>(sx);
 		if (idx >= sm->depth.size()) {
@@ -157,8 +166,6 @@ Vec4 fragmentShader(const FragmentInput& in, const Uniforms& u)
 
 	// 实验2 调试：阴影染色
 	// 红=遮挡，绿=可达，蓝=无有效阴影图/越界
-	// 若 D 需要打印 d_frag/d_shadow/bias，可在 perFragmentOperations 或 debug 层处理；
-	// 这里只做染色，避免每个片元 printf 刷屏。
 	if (u.debugMode == SHADOW_DBG) {
 		if (!shadow.valid) {
 			return Vec4{ 0.0f, 0.0f, 1.0f, 1.0f };
@@ -182,7 +189,6 @@ Vec4 fragmentShader(const FragmentInput& in, const Uniforms& u)
 	Vec3 N = vnorm(in.worldNormal);
 
 	// 约定 viewDir = normalize(eye - worldPos)，从片元指向相机
-	// C 可自行重算，避免 B 填入方向歧义
 	Vec3 V = vnorm(vsub(u.eye, in.worldPos));
 
 	// 2. 环境光
